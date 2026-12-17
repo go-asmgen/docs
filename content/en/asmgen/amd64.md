@@ -65,9 +65,9 @@ on macOS, where Darwin enables ZMM state lazily.
 
 Beyond the scalar and SSE moves, the amd64 `Builder` has typed vector methods
 with operands in Intel order (destination first), emitted reversed as Plan 9
-wants. The register types are `XReg` (`X0`..`X15`, 128-bit), `YReg`
-(`Y0`..`Y15`, 256-bit) and `ZReg` (`Z0`..`Z31`, 512-bit). Since **v0.34.0**
-`VReg` is an interface satisfied by `XReg` and `YReg`; the registers of one
+wants. The register types are `XReg` (`X0`..`X15`, 128-bit, new in
+**v0.34.0**), `YReg` (`Y0`..`Y15`, 256-bit) and `ZReg` (`Z0`..`Z31`, 512-bit).
+Since v0.34.0 `VReg` is an interface satisfied by `XReg` and `YReg`; the registers of one
 instruction must share a width, and a mix panics at generation time.
 
 - 256-bit integer ops (AVX2): `VPXOR`, `VPAND`, `VPOR`, `VPADDD`, `VPSLLD`,
@@ -75,12 +75,16 @@ instruction must share a width, and a mix panics at generation time.
 - Byte- and word-lane ops, 128 or 256 bits (v0.34.0): `VPMADDUBSW`, `VPADDSW`,
   `VPMINSW`, `VPMAXSW`, `VPSRAW` (count 0..15), `VPACKUSWB`, `VPSHUFB`,
   `VPUNPCKLBW`/`VPUNPCKHBW`, `VPAVGB`/`VPAVGBMem`, `VPBROADCASTW`, and the
-  scalar moves `VMOVD`/`VMOVQ` with their `Store` forms.
+  scalar moves `VMOVD`/`VMOVQ` with their `Store` forms (these take an `XReg`
+  only).
 - 512-bit ops (AVX-512): the `Z` forms, such as `VMOVDQU32` and `VPSHUFB512`.
 
 **Breaking change in v0.34.0:** `VMOVDQU` and `VMOVDQUStore` take a `VReg`
-instead of a `YReg`. Existing calls that pass a `YReg` still compile; only code
-that stored the method in a variable of the old function type needs updating.
+instead of a `YReg`. Calls that pass a `YReg` value (`Y0`, `YReg(5)`) or an
+`XReg` still compile. Two cases break: code that stored the method in a
+variable of the old function type, and calls that pass an untyped integer
+constant, as in `b.VMOVDQU(0, "(SI)")`, which no longer converts to the
+interface. Write `YReg(n)` instead.
 Gate any of these on the matching [feature probe](#feature-probes).
 
 ## Validation {#validation}
