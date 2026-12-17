@@ -61,6 +61,28 @@ before AMD Zen 3). The bits were cross-checked against
 has been run on hardware that lacks the feature. The AVX-512 probes answer false
 on macOS, where Darwin enables ZMM state lazily.
 
+## Vector registers and AVX2 byte/word ops {#vector-ops}
+
+Beyond the scalar and SSE moves, the amd64 `Builder` has typed vector methods
+with operands in Intel order (destination first), emitted reversed as Plan 9
+wants. The register types are `XReg` (`X0`..`X15`, 128-bit), `YReg`
+(`Y0`..`Y15`, 256-bit) and `ZReg` (`Z0`..`Z31`, 512-bit). Since **v0.34.0**
+`VReg` is an interface satisfied by `XReg` and `YReg`; the registers of one
+instruction must share a width, and a mix panics at generation time.
+
+- 256-bit integer ops (AVX2): `VPXOR`, `VPAND`, `VPOR`, `VPADDD`, `VPSLLD`,
+  `VPSRLD`, `RotL32`, `VPBROADCASTD`, `VPUNPCK*`, `Transpose4x32`, `VZEROUPPER`.
+- Byte- and word-lane ops, 128 or 256 bits (v0.34.0): `VPMADDUBSW`, `VPADDSW`,
+  `VPMINSW`, `VPMAXSW`, `VPSRAW` (count 0..15), `VPACKUSWB`, `VPSHUFB`,
+  `VPUNPCKLBW`/`VPUNPCKHBW`, `VPAVGB`/`VPAVGBMem`, `VPBROADCASTW`, and the
+  scalar moves `VMOVD`/`VMOVQ` with their `Store` forms.
+- 512-bit ops (AVX-512): the `Z` forms, such as `VMOVDQU32` and `VPSHUFB512`.
+
+**Breaking change in v0.34.0:** `VMOVDQU` and `VMOVDQUStore` take a `VReg`
+instead of a `YReg`. Existing calls that pass a `YReg` still compile; only code
+that stored the method in a variable of the old function type needs updating.
+Gate any of these on the matching [feature probe](#feature-probes).
+
 ## Validation {#validation}
 
 amd64 is the easiest target to runtime-test: the GitHub-hosted ubuntu runner is
